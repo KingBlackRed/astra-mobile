@@ -2,7 +2,7 @@
 (() => {
   const $ = (s) => document.querySelector(s),
     box = $("#promptBox"),
-    modal = $("dialog"),
+    modal = $("#settingsDialog"),
     msg = $("#notice"),
     send = $("#send"),
     arrow = send.innerHTML;
@@ -107,6 +107,106 @@
     running,
     model = "",
     mode = "";
+  const effortButton = $("#effort"),
+    picker = $("#effortDialog");
+  const labels = {
+    "": "Tự động",
+    none: "Tắt",
+    minimal: "Tối thiểu",
+    low: "Thấp",
+    medium: "Vừa",
+    high: "Cao",
+    xhigh: "Rất cao",
+    max: "Max",
+    ultra: "Ultra",
+  };
+  let effort = "";
+  const levelsByModel = new Map();
+  function levels() {
+    const supported = levelsByModel.get(model);
+    const fallback = /^gpt-6[.](1-sol|3-astra)(-|$)/i.test(model)
+      ? ["low", "medium", "high", "xhigh", "max", "ultra"]
+      : ["low", "medium", "high", "xhigh"];
+    return Object.keys(labels).filter(
+      (k) => !k || (supported ?? fallback).includes(k),
+    );
+  }
+  function refreshEffort() {
+    const available = levels();
+    if (!available.includes(effort)) effort = "";
+    $("#effortLabel").textContent = effort ? labels[effort] : "Nỗ lực";
+    effortButton.setAttribute(
+      "aria-label",
+      "Mức nỗ lực suy luận, " + labels[effort],
+    );
+    effortButton.title = "Nỗ lực suy luận · " + labels[effort];
+    $("#effortChoices").replaceChildren(
+      ...available.map((k) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.level = k;
+        button.setAttribute("aria-pressed", String(k === effort));
+        const name = document.createElement("span");
+        name.textContent = labels[k];
+        const value = document.createElement("small");
+        value.textContent = k || "Theo model";
+        button.append(name, value);
+        button.onclick = () => {
+          effort = k;
+          picker.close();
+          refreshEffort();
+        };
+        return button;
+      }),
+    );
+    $("#effortHelp").textContent =
+      available.length === 1
+        ? "Model này không có mức tùy chỉnh."
+        : (levelsByModel.has(model) ? "" : "Các mức có thể khác tùy model. ") +
+          "Mức cao hơn có thể tốn thêm thời gian và token. Chọn Tự động để dùng mặc định của model.";
+  }
+  effortButton.onclick = () => {
+    refreshEffort();
+    picker.showModal();
+    picker.querySelector("[aria-pressed=true]").focus();
+  };
+  $("#closeEffort").onclick = () => picker.close();
+  refreshEffort();
+  function explainFailure(r, url) {
+    if (
+      !throughRelay(url) ||
+      !r.headers.get("X-Astra-Status")?.startsWith("upstream-")
+    )
+      return "";
+    const tip = {
+      effort: "Kiểm tra mức nỗ lực. Chọn Tự động rồi gửi lại.",
+      key: "Kiểm tra lại API key và trạng thái của khóa.",
+      expired: "Khóa hoặc gói dịch vụ đã hết hạn. Kiểm tra tài khoản Xingchi.",
+      client:
+        "Gói API giới hạn ứng dụng được phép sử dụng. Kiểm tra quyền dùng web bên thứ ba.",
+      model:
+        "Model không khả dụng với khóa này. Chọn model khác trong danh sách.",
+      balance: "Kiểm tra số dư hoặc hạn mức còn lại của tài khoản Xingchi.",
+      plan: "Kiểm tra gói dịch vụ và quyền truy cập API của bạn.",
+      region: "Nhà cung cấp giới hạn khu vực truy cập.",
+      network: "Nhà cung cấp giới hạn địa chỉ IP được phép kết nối.",
+      endpoint: "Kiểm tra định dạng API trong Cài đặt nâng cao.",
+      quota: "Đã chạm giới hạn của nhà cung cấp. Kiểm tra hạn mức Xingchi.",
+    }[r.headers.get("X-Astra-Reason")];
+    if (tip) return "Xingchi " + r.status + " • " + tip;
+    if (
+      r.status === 403 &&
+      list.selectedOptions[0]?.dataset.manual &&
+      new URL(url).pathname.endsWith("/models") === false
+    )
+      return "Xingchi 403 • Model này không có trong danh sách API. Hãy chọn model khác ở dưới.";
+    if (r.status === 403)
+      return "Xingchi 403 • Yêu cầu bị từ chối. Kiểm tra quyền dùng model và ứng dụng bên thứ ba với Xingchi.";
+    if (r.status === 400 && effort)
+      return "Xingchi 400 • Hãy thử chọn Nỗ lực → Tự động rồi gửi lại.";
+    return "";
+  }
+
   function settings() {
     $("#error").textContent = "";
     $("#pass").value = "";
@@ -131,7 +231,8 @@
     modal.close();
   }
   $("#off").onclick = () => {
-    token = endpoint = model = "";
+    token = endpoint = model = effort = "";
+    refreshEffort();
     $("form").reset();
     $("#host").textContent = "api.xingchiapi.com";
     $("#corsNote").hidden = false;
@@ -190,16 +291,24 @@
         $("#log").replaceChildren();
         $("#welcome").hidden = false;
       }
+      if (token && (target !== endpoint || token !== k)) effort = "";
       endpoint = target;
       mode = opt;
       model = m;
       if (list.options.length) {
-        if (!Array.from(list.options).some((o) => o.value === m))
-          list.add(new Option(m, m));
+        if (!Array.from(list.options).some((o) => o.value === m)) {
+          const manual = new Option(m + " (nhập tay)", m);
+          manual.dataset.manual = "true";
+          list.add(manual);
+        }
         list.value = m;
+        if (list.selectedOptions[0]?.dataset.manual)
+          msg.textContent =
+            "Model này không có trong danh sách API. Bạn có thể chọn model khác ở dưới.";
         list.hidden = false;
         $("#model").hidden = true;
       }
+      refreshEffort();
       token = k;
       update();
       if (matchMedia("(pointer:fine)").matches) box.focus();
@@ -212,6 +321,10 @@
       mode === "responses"
         ? { model, input, store: false, stream: false }
         : { model, messages: input, stream: false };
+    if (effort) {
+      if (mode === "responses") body.reasoning = { effort };
+      else body.reasoning_effort = effort;
+    }
     let r;
     try {
       r = await providerFetch(url, {
@@ -236,15 +349,16 @@
     }
     if (!r.ok)
       throw Error(
-        "HTTP " +
-          r.status +
-          " • " +
-          ({
-            401: "Kiểm tra API key.",
-            403: "Kiểm tra quyền truy cập.",
-            404: "Kiểm tra URL, định dạng và tên model.",
-            429: "Đã chạm hạn mức. Thử lại sau.",
-          }[r.status] || "Kiểm tra cấu hình API và tên model."),
+        explainFailure(r, url) ||
+          "HTTP " +
+            r.status +
+            " • " +
+            ({
+              401: "Kiểm tra API key.",
+              403: "Kiểm tra quyền truy cập.",
+              404: "Kiểm tra URL, định dạng và tên model.",
+              429: "Đã chạm hạn mức. Thử lại sau.",
+            }[r.status] || "Kiểm tra cấu hình API và tên model."),
       );
     const a = await r.json().catch(() => null);
     if (!a) throw Error("Cần API trả JSON, hỗ trợ stream: false.");
@@ -385,7 +499,7 @@
     send.ariaLabel = "Dừng";
     msg.textContent = "Astra đang viết…";
     const controls = document.querySelectorAll(
-      "header button,#attach,textarea,#models",
+      "header button,#attach,textarea,#models,#effort",
     );
     controls.forEach((b) => (b.disabled = true));
     try {
@@ -418,6 +532,7 @@
   }
   const list = $("#models");
   function clearModels() {
+    levelsByModel.clear();
     list.replaceChildren();
     list.hidden = true;
     $("#model").hidden = false;
@@ -437,6 +552,8 @@
     if (list.value) {
       model = $("#name").value = list.value;
       $("#model").textContent = model;
+      refreshEffort();
+      msg.textContent = "";
     }
   };
   $("#load").onclick = async () => {
@@ -468,12 +585,19 @@
         referrerPolicy: "no-referrer",
         signal: AbortSignal.timeout(15000),
       });
-      if (!r.ok) throw Error("HTTP " + r.status);
+      if (!r.ok) {
+        const reason = explainFailure(r, u.href);
+        if (reason) {
+          err.textContent = reason;
+          return false;
+        }
+        throw Error("HTTP " + r.status);
+      }
       const a = await r.json();
       const ids = [
         ...new Set(
           (a.data || a.models || a)
-            .map((x) => (typeof x === "string" ? x : x.id || x.slug))
+            .map((x) => (typeof x === "string" ? x : x?.id || x?.slug))
             .filter(Boolean),
         ),
       ].sort();
@@ -485,6 +609,19 @@
         return false;
       if (!ids.length) throw Error("Danh sách trống.");
 
+      for (const entry of a.data || a.models || a) {
+        const supported =
+          entry?.supported_reasoning_levels ??
+          entry?.supported_reasoning_efforts ??
+          entry?.reasoning_efforts;
+        if (Array.isArray(supported))
+          levelsByModel.set(
+            entry.id || entry.slug,
+            supported.map((v) =>
+              typeof v === "string" ? v : (v?.effort ?? v?.value),
+            ),
+          );
+      }
       for (const id of ids) list.add(new Option(id, id));
       err.textContent = "";
       return true;

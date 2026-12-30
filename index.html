@@ -11,7 +11,7 @@
     http-equiv="Content-Security-Policy"
     content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https:; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'"
   />
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=effort1" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <body>
     <header>
@@ -84,13 +84,22 @@
             hidden
           ></select
           ><small id="model">Trợ lý lập trình</small
+          ><button
+            type="button"
+            id="effort"
+            aria-haspopup="dialog"
+            aria-controls="effortDialog"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 19v-3m5 3v-7m5 7V8m5 11V4" /></svg
+            ><span id="effortLabel">Nỗ lực</span></button
           ><button id="send" aria-label="Gửi">
             <svg viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7" /></svg>
           </button>
         </div>
       </div>
     </footer>
-    <dialog>
+    <dialog id="settingsDialog">
       <form autocomplete="off">
         <h2>Đăng nhập Astra</h2>
         <p>
@@ -140,6 +149,18 @@
         </div>
       </form>
     </dialog>
-    <script src="app.js?v=relay1"></script>
+    <dialog
+      id="effortDialog"
+      aria-labelledby="effortTitle"
+      aria-describedby="effortHelp"
+    >
+      <div class="row">
+        <h2 id="effortTitle">Nỗ lực suy luận</h2>
+        <button id="closeEffort" aria-label="Đóng">×</button>
+      </div>
+      <p id="effortHelp"></p>
+      <div id="effortChoices"></div>
+    </dialog>
+    <script src="app.js?v=effort1"></script>
   </body>
 </html>

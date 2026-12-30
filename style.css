@@ -361,3 +361,104 @@ dialog {
 .compact dialog p {
   margin: 3px 0;
 }
+
+.box .row {
+  gap: 6px;
+}
+#models,
+#model {
+  min-width: 0;
+  max-width: min(48%, 310px);
+  text-overflow: ellipsis;
+}
+#models {
+  padding: 6px;
+  font-size: 13px;
+  min-height: 42px;
+}
+#effort {
+  color: #d7c6ff;
+  gap: 5px;
+  background: #302940;
+  font-size: 13px;
+  padding: 0 10px;
+  flex: none;
+  min-height: 42px;
+  border-radius: 10px;
+}
+#effort svg {
+  height: 17px;
+  width: 17px;
+  stroke-width: 2.5;
+}
+#effortDialog {
+  padding: 16px 18px 20px;
+  max-width: 380px;
+}
+#effortTitle {
+  font-size: 19px;
+}
+#closeEffort {
+  margin-left: auto;
+  font-size: 24px;
+  color: #c8c2d8;
+}
+#effortHelp {
+  line-height: 1.45;
+  font-size: 13px;
+}
+#effortChoices {
+  display: grid;
+  gap: 4px;
+}
+#effortChoices button {
+  justify-content: start;
+  padding: 0 12px;
+  border: 1px solid transparent;
+}
+#effortChoices small {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 400;
+}
+#effortChoices button::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border-radius: 100%;
+  border: 1.5px solid #858096;
+}
+#effortChoices button[aria-pressed="true"] {
+  border-color: #8067bb;
+  color: #e0d4ff;
+  background: #382e50;
+}
+#effortChoices button[aria-pressed="true"]::before {
+  background: #cbb4ff;
+  box-shadow: inset 0 0 0 2px #382e50;
+  border-color: #cbb4ff;
+}
+@media (max-width: 370px) {
+  .box .row {
+    gap: 4px;
+  }
+  #effort {
+    padding-inline: 6px;
+    font-size: 12px;
+  }
+  #effort svg {
+    display: none;
+  }
+  #models {
+    font-size: 12px;
+    padding-inline: 3px;
+  }
+  #attach {
+    padding: 0;
+    min-width: 36px;
+  }
+  .box {
+    padding-inline: 8px;
+  }
+}
