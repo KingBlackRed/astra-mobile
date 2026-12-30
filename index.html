@@ -94,11 +94,13 @@
       <form autocomplete="off">
         <h2>Đăng nhập Astra</h2>
         <p>
-          Dùng khóa riêng của bạn cho <b id="host">api.xingchiapi.com</b>. Astra
-          gửi khóa trực tiếp đến nhà cung cấp này và chỉ giữ khóa trong bộ nhớ
-          của tab. Tải lại trang sẽ xóa khóa.
+          Dùng khóa riêng của bạn cho <b id="host">api.xingchiapi.com</b>. Tải
+          lại trang sẽ xóa khóa và cuộc trò chuyện.
         </p>
-        <p id="corsNote">Xingchi có thể chặn kết nối từ GitHub Pages (CORS). Bạn có thể đổi Base URL trong Cài đặt nâng cao trước khi nhập khóa.</p>
+        <p id="corsNote">
+          Astra chuyển khóa và tin nhắn qua Cloudflare Worker tới Xingchi.
+          Worker không lưu khóa. Phí API theo gói Xingchi của bạn.
+        </p>
         <label
           >API key của bạn<input
             id="pass"
@@ -138,6 +140,6 @@
         </div>
       </form>
     </dialog>
-    <script src="app.js"></script>
+    <script src="app.js?v=relay1"></script>
   </body>
 </html>

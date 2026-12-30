@@ -75,6 +75,32 @@
   rect(98, 58, 3, 7, "#eee4ff");
   rect(96, 60, 7, 3, "#eee4ff");
   rect(71, 70, 46, 3, "#baa5f5");
+  const relay = "https://astra-mobile-relay.astra-kingblackred.workers.dev";
+  // Only the configured Xingchi provider uses the dedicated Cloudflare relay.
+  const provider = "https://api.xingchiapi.com";
+  const throughRelay = (url) => new URL(url).origin === provider;
+  let pausedUntil = 0;
+  const pauseMessage =
+    "Đã hết lượt Workers Free. Thử lại sau 07:00 giờ Việt Nam khi hạn mức được đặt lại.";
+  async function providerFetch(url, options) {
+    if (!throughRelay(url)) return fetch(url, options);
+    if (Date.now() < pausedUntil) throw new Error(pauseMessage);
+    const r = await fetch(relay + new URL(url).pathname, {
+      ...options,
+      cache: "no-store",
+    });
+    if (
+      !r.ok &&
+      (r.headers.get("cf-error-code") === "1027" ||
+        /(?:Error|code["']?[: ])\s*1027\b/i.test(
+          (await r.clone().text()).slice(0, 8000),
+        ))
+    ) {
+      pausedUntil = (Math.floor(Date.now() / 86400000) + 1) * 86400000;
+      throw new Error(pauseMessage);
+    }
+    return r;
+  }
   let endpoint = "",
     token = "",
     items = [],
@@ -188,7 +214,7 @@
         : { model, messages: input, stream: false };
     let r;
     try {
-      r = await fetch(url, {
+      r = await providerFetch(url, {
         method: "POST",
         redirect: "error",
         credentials: "omit",
@@ -200,9 +226,12 @@
         body: JSON.stringify(body),
         signal,
       });
-    } catch {
+    } catch (err) {
+      if (err.message === pauseMessage || err.name === "AbortError") throw err;
       throw Error(
-        "Không gọi được API. Kiểm tra mạng, Base URL và quyền CORS của nhà cung cấp.",
+        throughRelay(url)
+          ? "Không kết nối được Worker. Kiểm tra mạng hoặc hạn mức Cloudflare."
+          : "Không gọi được API. Kiểm tra mạng, Base URL và quyền CORS của nhà cung cấp.",
       );
     }
     if (!r.ok)
@@ -432,7 +461,7 @@
         u.pathname
           .replace(/[/]+$/, "")
           .replace(/[/](responses|chat[/]completions)$/, "") || "/v1";
-      const r = await fetch(u.origin + path + "/models", {
+      const r = await providerFetch(u.origin + path + "/models", {
         headers: { Authorization: "Bearer " + key },
         redirect: "error",
         credentials: "omit",
@@ -448,12 +477,35 @@
             .filter(Boolean),
         ),
       ].sort();
+      if (
+        u.href !== new URL($("#url").value).href ||
+        key !== getKey(u) ||
+        !modal.open
+      )
+        return false;
       if (!ids.length) throw Error("Danh sách trống.");
 
       for (const id of ids) list.add(new Option(id, id));
       err.textContent = "";
       return true;
     } catch (e) {
+      if (e.message === pauseMessage || e.message === "HTTP 429") {
+        err.textContent =
+          e.message === pauseMessage
+            ? pauseMessage
+            : "Nhà cung cấp đã giới hạn yêu cầu. Hãy thử lại sau.";
+        return false;
+      }
+      if (
+        $("#host").textContent === "api.xingchiapi.com" &&
+        (e instanceof TypeError ||
+          e.name === "TimeoutError" ||
+          /^HTTP 5/.test(e.message))
+      ) {
+        err.textContent =
+          "Chưa tải được danh sách model. Kiểm tra mạng, hạn mức Worker hoặc thử lại sau.";
+        return false;
+      }
       err.textContent =
         (e instanceof TypeError ? "Kiểm tra URL và quyền CORS." : e.message) +
         " Bạn vẫn có thể nhập model thủ công.";
