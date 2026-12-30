@@ -462,3 +462,176 @@ dialog {
     padding-inline: 8px;
   }
 }
+
+header {
+  padding: 10px max(8px, 2vw);
+  gap: 4px;
+}
+#brand {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+}
+#brand.chatName {
+  font-size: 15px;
+  font-weight: 600;
+  padding-right: 6px;
+}
+#connect {
+  padding: 0 11px;
+  gap: 7px;
+  flex: none;
+}
+#history {
+  width: min(91vw, 400px);
+  height: var(--screen, 100dvh);
+  max-height: var(--screen, 100dvh);
+  border: 0;
+  border-right: 1px solid #353340;
+  background: #17171f;
+  border-radius: 0;
+  margin: 0;
+  transform: none;
+  top: var(--top, 0px);
+  padding: max(12px, env(safe-area-inset-top)) 16px
+    max(10px, env(safe-area-inset-bottom));
+}
+#history[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#history h2,
+#threadOptions h2 {
+  font-size: 19px;
+}
+#closeHistory {
+  margin-left: auto;
+  font-size: 25px;
+  color: #cbc7d9;
+}
+#newThread,
+#renameThread {
+  background: #bca1ff;
+  color: #1f1635;
+  flex: none;
+  padding-inline: 14px;
+}
+#history input {
+  font-size: 16px;
+  border-radius: 12px;
+  margin: 12px 0;
+  padding: 10px 12px;
+}
+#threadList {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+  min-height: 0;
+}
+#threadList h3 {
+  color: #ada9be;
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.09em;
+  margin: 12px 8px 5px;
+}
+.thread {
+  gap: 0;
+  border-radius: 13px;
+  margin-bottom: 3px;
+}
+.thread.active {
+  background: #332b46;
+}
+.thread button:first-child {
+  display: block;
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+  padding: 10px;
+}
+.thread span,
+.thread small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.thread small {
+  font-weight: 400;
+  margin-top: 5px;
+  font-size: 12px;
+}
+.thread button:last-child {
+  color: #c6c2d5;
+  letter-spacing: 2px;
+}
+.storageInfo {
+  border-top: 1px solid #353340;
+  padding-top: 10px;
+}
+.storageInfo p {
+  margin: 0 3px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+#clearThreads,
+#removeThread {
+  color: #ffa7a7;
+}
+#clearThreads {
+  font-size: 13px;
+}
+#removeThread {
+  margin-right: auto;
+}
+#threadOptions h2 {
+  margin-bottom: 12px;
+}
+#threadName {
+  padding-inline: 10px;
+}
+#storageWarning {
+  color: #ffcc9b;
+  font-size: 12px;
+  padding: 4px 6px;
+}
+#storageWarning:empty {
+  display: none;
+}
+@media (max-width: 355px) {
+  #connect {
+    padding: 0 7px;
+    font-size: 12px;
+  }
+  #brand {
+    font-size: 17px;
+  }
+  #brand span {
+    font-size: 14px;
+  }
+  header {
+    gap: 1px;
+    padding-inline: 4px;
+  }
+}
+@media (max-height: 500px) {
+  #history[open] {
+    overflow-y: auto;
+    display: block;
+  }
+  #newThread {
+    width: 100%;
+  }
+  #threadList {
+    overflow: visible;
+  }
+  #history input {
+    padding: 6px 10px;
+    margin: 8px 0;
+  }
+}

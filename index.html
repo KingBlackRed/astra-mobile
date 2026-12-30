@@ -11,11 +11,15 @@
     http-equiv="Content-Security-Policy"
     content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https:; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'"
   />
-  <link rel="stylesheet" href="style.css?v=effort1" />
+  <link rel="stylesheet" href="style.css?v=history1" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <body>
     <header>
-      <strong><span>&lt;/&gt;</span> Astra</strong
+      <button id="menu" aria-label="Lịch sử trò chuyện" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24">
+          <path d="M3 6h18M3 12h14M3 18h18" />
+        </svg></button
+      ><strong id="brand"><span>&lt;/&gt;</span> Astra</strong
       ><button id="connect"><i></i><span id="state">Kết nối API</span></button
       ><button id="fresh" aria-label="Chat mới" title="Chat mới">
         <svg viewBox="0 0 24 24">
@@ -58,6 +62,7 @@
       <section id="log" aria-live="polite"></section>
     </main>
     <footer>
+      <div id="storageWarning" role="alert"></div>
       <div id="notice" role="status"></div>
       <div class="box">
         <textarea
@@ -103,8 +108,9 @@
       <form autocomplete="off">
         <h2>Đăng nhập Astra</h2>
         <p>
-          Dùng khóa riêng của bạn cho <b id="host">api.xingchiapi.com</b>. Tải
-          lại trang sẽ xóa khóa và cuộc trò chuyện.
+          Dùng khóa riêng của bạn cho <b id="host">api.xingchiapi.com</b>. Khóa
+          chỉ nằm trong tab. Lịch sử và bản nháp lưu trong trình duyệt này, kể
+          cả khi bạn thoát.
         </p>
         <p id="corsNote">
           Astra chuyển khóa và tin nhắn qua Cloudflare Worker tới Xingchi.
@@ -161,6 +167,45 @@
       <p id="effortHelp"></p>
       <div id="effortChoices"></div>
     </dialog>
-    <script src="app.js?v=effort1"></script>
+    <dialog id="history" aria-labelledby="historyTitle">
+      <div class="row">
+        <h2 id="historyTitle">Cuộc trò chuyện</h2>
+        <button id="closeHistory" aria-label="Đóng lịch sử" autofocus>×</button>
+      </div>
+      <button id="newThread">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>Chat mới
+      </button>
+      <input
+        id="findThread"
+        type="search"
+        placeholder="Tìm trong các cuộc trò chuyện"
+        aria-label="Tìm trong lịch sử"
+        autocomplete="off"
+      />
+      <div id="threadList"></div>
+      <div class="storageInfo">
+        <p id="storageText">
+          Lịch sử và bản nháp nằm trong trình duyệt này. Xóa dữ liệu trang sẽ
+          xóa lịch sử. Khi bạn gửi, Astra chuyển ngữ cảnh gần nhất của cuộc chat
+          đến API.
+        </p>
+        <button id="clearThreads">Xóa toàn bộ lịch sử</button>
+      </div>
+    </dialog>
+    <dialog id="threadOptions" aria-labelledby="optionTitle">
+      <h2 id="optionTitle">Quản lý cuộc trò chuyện</h2>
+      <label
+        >Tên cuộc trò chuyện<input
+          id="threadName"
+          maxlength="90"
+          autocomplete="off"
+      /></label>
+      <div class="row">
+        <button id="removeThread">Xóa</button
+        ><button id="cancelRename">Hủy</button
+        ><button id="renameThread">Lưu tên</button>
+      </div>
+    </dialog>
+    <script src="app.js?v=history1"></script>
   </body>
 </html>

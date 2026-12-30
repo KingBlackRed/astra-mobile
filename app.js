@@ -133,7 +133,9 @@
   }
   function refreshEffort() {
     const available = levels();
-    if (!available.includes(effort)) effort = "";
+    if (!available.includes(effort) && (token || levelsByModel.has(model)))
+      effort = "";
+    if (!available.includes(effort)) available.push(effort);
     $("#effortLabel").textContent = effort ? labels[effort] : "Nỗ lực";
     effortButton.setAttribute(
       "aria-label",
@@ -153,6 +155,7 @@
         button.append(name, value);
         button.onclick = () => {
           effort = k;
+          saveThread();
           picker.close();
           refreshEffort();
         };
@@ -216,7 +219,9 @@
     $("#pass").placeholder = token
       ? "Để trống để giữ khóa cùng máy chủ"
       : "Chỉ giữ trong tab này";
-    $("h2").textContent = token ? "Cài đặt API" : "Đăng nhập Astra";
+    $("#settingsDialog h2").textContent = token
+      ? "Cài đặt API"
+      : "Đăng nhập Astra";
     $("#save").textContent = token ? "Áp dụng" : "Đăng nhập";
     $("details").open = !!token;
     modal.showModal();
@@ -231,17 +236,11 @@
     modal.close();
   }
   $("#off").onclick = () => {
-    token = endpoint = model = effort = "";
-    refreshEffort();
-    $("form").reset();
-    $("#host").textContent = "api.xingchiapi.com";
-    $("#corsNote").hidden = false;
-    items = [];
-    $("#log").replaceChildren();
-    $("#welcome").hidden = false;
-    box.value = msg.textContent = "";
-    clearModels();
+    resetConnection();
+    model = mode = effort = "";
+    newThread();
     update();
+    settings();
   };
   $("form").onsubmit = async (e) => {
     e.preventDefault();
@@ -265,9 +264,16 @@
       const base = path.replace(/[/](responses|chat[/]completions)$/, "");
       const target = u.origin + (base || "/v1") + "/" + opt;
       if (
-        items.length &&
-        target !== endpoint &&
-        !confirm("Đổi địa chỉ API sẽ xóa cuộc trò chuyện hiện tại. Tiếp tục?")
+        (items.length || box.value) &&
+        homeOrigin &&
+        u.origin !== homeOrigin &&
+        !confirm(
+          "Chuyển từ " +
+            new URL(homeOrigin).host +
+            " sang " +
+            u.host +
+            "? Lần gửi tiếp theo sẽ chia sẻ ngữ cảnh của cuộc trò chuyện với máy chủ mới.",
+        )
       )
         return;
       msg.textContent = "";
@@ -286,11 +292,7 @@
           msg.textContent =
             "Chưa xác minh được khóa. Nếu gửi thất bại, kiểm tra Base URL và quyền CORS của nhà cung cấp.";
       }
-      if (target !== endpoint) {
-        items = [];
-        $("#log").replaceChildren();
-        $("#welcome").hidden = false;
-      }
+      homeOrigin = u.origin;
       if (token && (target !== endpoint || token !== k)) effort = "";
       endpoint = target;
       mode = opt;
@@ -310,6 +312,7 @@
       }
       refreshEffort();
       token = k;
+      saveThread();
       update();
       if (matchMedia("(pointer:fine)").matches) box.focus();
     } catch {
@@ -384,7 +387,10 @@
     box.style.height = "auto";
     box.style.height = box.scrollHeight + "px";
   }
-  box.oninput = resize;
+  box.oninput = () => {
+    resize();
+    saveThread(true);
+  };
   const viewport = window.visualViewport;
   function fitKeyboard() {
     if (!viewport || viewport.scale !== 1) return;
@@ -406,26 +412,30 @@
             "Giải thích từng bước đoạn code sau:\n",
           ][i] + box.value;
         resize();
+        saveThread(true);
         box.focus();
       }),
   );
   $("#attach").onclick = () => $("#file").click();
   $("#file").onchange = async (e) => {
+    const selectedThread = activeId;
     const f = e.target.files[0];
     if (!f) return;
     e.target.value = "";
     try {
       if (f.size > 96000) throw Error();
       let s = box.value + "\n" + f.name + "\n" + (await f.text());
+      if (activeId !== selectedThread || running) return;
       if (s.length > 24000 || /[\x00\uFFFD]/.test(s)) throw Error();
       box.value = s;
+      saveThread(true);
       resize();
       msg.textContent = "Kiểm tra và xóa thông tin bí mật trước khi gửi.";
     } catch {
       msg.textContent = "Chọn tệp UTF-8, tổng tối đa 24.000 ký tự.";
     }
   };
-  function show(role, value) {
+  function show(role, value, scroll = true) {
     let el = document.createElement("article");
     el.className = role;
     value.split(String.fromCharCode(96).repeat(3)).forEach((s, i) => {
@@ -449,21 +459,9 @@
       el.append(pre);
     });
     $("#log").append(el);
-    el.scrollIntoView();
+    if (scroll) el.scrollIntoView();
     return el;
   }
-  $("#fresh").onclick = () => {
-    if (
-      (items.length || box.value) &&
-      !confirm("Xóa cuộc trò chuyện và bản nháp?")
-    )
-      return;
-    items = [];
-    $("#log").replaceChildren();
-    $("#welcome").hidden = false;
-    box.value = msg.textContent = "";
-    resize();
-  };
   box.onkeydown = (e) => {
     if (
       e.key === "Enter" &&
@@ -484,12 +482,18 @@
     const content = box.value.trim();
     if (!content) return;
     if (content.length > 24000) return (msg.textContent = "Tin nhắn quá dài.");
-    const input = [...items, { role: "user", content }];
-    while (
-      input.length > 15 ||
-      input.reduce((n, m) => n + m.content.length, 0) > 48000
-    )
-      input.splice(0, 2);
+    const userMessage = { role: "user", content };
+    const input = [userMessage];
+    let chars = content.length;
+    for (let i = items.length - 2; i >= 0; i -= 2) {
+      const pair = items[i].content.length + items[i + 1].content.length;
+      if (chars + pair > 48000) break;
+      input.unshift(items[i], items[i + 1]);
+      chars += pair;
+    }
+    pendingDraft = box.value;
+    homeOrigin = new URL(endpoint).origin;
+    saveThread();
     $("#welcome").hidden = true;
     const item = show("user", content);
     box.value = "";
@@ -505,7 +509,9 @@
     try {
       let a = await api(endpoint, token, { input }, running.signal);
       if (!a.text) throw Error("Không có câu trả lời");
-      items = [...input, { role: "assistant", content: a.text }];
+      items = [...items, userMessage, { role: "assistant", content: a.text }];
+      pendingDraft = null;
+      saveThread();
       show("assistant", a.text);
       msg.textContent = a.partial
         ? "Đã tới giới hạn. Gửi “Tiếp tục” để viết tiếp."
@@ -513,7 +519,9 @@
     } catch (err) {
       item.remove();
       $("#welcome").hidden = !!items.length;
-      box.value = content;
+      box.value = pendingDraft ?? content;
+      pendingDraft = null;
+      saveThread();
       resize();
       msg.textContent = running.signal.aborted ? "Đã dừng." : err.message;
     } finally {
@@ -553,6 +561,7 @@
       model = $("#name").value = list.value;
       $("#model").textContent = model;
       refreshEffort();
+      saveThread();
       msg.textContent = "";
     }
   };
@@ -664,5 +673,311 @@
   window.addEventListener("pageshow", (e) => {
     if (e.persisted) location.reload();
   });
-  settings();
+
+  // Message history is local. Never persist credentials, request headers or a user-entered URL.
+  const drawer = $("#history"),
+    threads = new Map(),
+    actions = $("#threadOptions");
+  let db,
+    activeId = crypto.randomUUID(),
+    editingId,
+    pendingDraft = null;
+  let homeOrigin = "",
+    ready = false;
+  const localWarning = () => {
+    $("#storageWarning").textContent =
+      "Không lưu được vào trình duyệt. Hãy sao chép nội dung quan trọng trước khi đóng tab.";
+    $("#storageText").textContent =
+      "Bộ nhớ trình duyệt không khả dụng hoặc đã đầy. Thay đổi có thể mất sau khi tải lại.";
+  };
+  function persist(change) {
+    if (!db) return;
+    try {
+      const tx = db.transaction(["threads", "meta", "drafts"], "readwrite");
+      tx.onabort = localWarning;
+      change(
+        tx.objectStore("threads"),
+        tx.objectStore("meta"),
+        tx.objectStore("drafts"),
+      );
+    } catch {
+      localWarning();
+    }
+  }
+  function rememberActive() {
+    persist((_, meta) => meta.put(activeId, "active"));
+  }
+  function displayName(t) {
+    return (
+      t?.title ||
+      (t?.items[0]?.content || t?.draft || "")
+        .trim()
+        .replace(/\s+/g, " ")
+        .slice(0, 70) ||
+      "Chat mới"
+    );
+  }
+  function heading() {
+    const brand = $("#brand"),
+      t = threads.get(activeId);
+    brand.classList.toggle("chatName", Boolean(t?.items.length || t?.title));
+    if (t?.items.length || t?.title) brand.textContent = displayName(t);
+    else {
+      const icon = document.createElement("span");
+      icon.textContent = "</>";
+      brand.replaceChildren(icon, " Astra");
+    }
+    document.title =
+      t?.items.length || t?.title
+        ? displayName(t) + " · Astra"
+        : "Astra • Trợ lý lập trình";
+  }
+  function saveThread(draftOnly = false) {
+    if (!ready) return;
+    const draft = pendingDraft ?? box.value,
+      previous = threads.get(activeId);
+    if (!items.length && !draft.trim() && !previous?.title) {
+      if (previous) {
+        threads.delete(activeId);
+        persist((store, _, drafts) => {
+          store.delete(activeId);
+          drafts.delete(activeId);
+        });
+        heading();
+      }
+      return;
+    }
+    const t = {
+      id: activeId,
+      title: previous?.title || "",
+      items,
+      draft,
+      model,
+      mode,
+      effort,
+      origin: homeOrigin,
+      updated: Date.now(),
+    };
+    threads.set(activeId, t);
+    heading();
+    persist((store, meta, drafts) => {
+      if (!draftOnly || !previous) store.put({ ...t, draft: "" });
+      if (t.draft) drafts.put({ id: t.id, draft: t.draft, updated: t.updated });
+      else drafts.delete(t.id);
+      meta.put(t.id, "active");
+    });
+  }
+  function resetConnection() {
+    token = endpoint = "";
+    clearModels();
+    $("form").reset();
+    $("#host").textContent = "api.xingchiapi.com";
+    $("#corsNote").hidden = false;
+  }
+  function openThread(id) {
+    if (running) return;
+    drawer.close();
+    const t = threads.get(id);
+    activeId = t?.id || crypto.randomUUID();
+    homeOrigin = t?.origin || (endpoint ? new URL(endpoint).origin : "");
+    if (t && homeOrigin && endpoint && homeOrigin !== new URL(endpoint).origin)
+      resetConnection();
+    items = t?.items || [];
+    model = t?.model || model || $("#name").value;
+    mode = t?.mode || mode || $("#mode").value;
+    if (t) effort = t.effort || "";
+    if (endpoint) {
+      const base = endpoint.replace(/\/(responses|chat\/completions)$/, "");
+      endpoint = base + "/" + mode;
+      $("#url").value = base;
+      $("#host").textContent = new URL(base).host;
+      $("#corsNote").hidden = !throughRelay(base);
+    }
+    $("#name").value = model;
+    $("#mode").value = mode;
+    if (list.options.length) {
+      if (!Array.from(list.options).some((o) => o.value === model)) {
+        const extra = new Option(model + " (nhập tay)", model);
+        extra.dataset.manual = "true";
+        list.add(extra);
+      }
+      list.value = model;
+      list.hidden = false;
+      $("#model").hidden = true;
+    }
+    msg.textContent = "";
+    box.value = t?.draft || "";
+    $("#log").replaceChildren();
+    $("#welcome").hidden = Boolean(items.length);
+    for (const entry of items) show(entry.role, entry.content, false);
+    heading();
+    refreshEffort();
+    update();
+    resize();
+    rememberActive();
+    $("main").scrollTop = $("main").scrollHeight;
+    if (!token && homeOrigin && homeOrigin !== provider)
+      msg.textContent =
+        "Lịch sử này dùng " +
+        new URL(homeOrigin).host +
+        ". Kiểm tra Base URL trước khi kết nối.";
+  }
+  function newThread() {
+    openThread(null);
+  }
+  function renderThreads() {
+    const node = $("#threadList");
+    node.replaceChildren();
+    const query = $("#findThread").value.trim().toLocaleLowerCase("vi");
+    const day = new Date();
+    day.setHours(0, 0, 0, 0);
+    const yesterday = new Date(day);
+    yesterday.setDate(day.getDate() - 1);
+    let group = "";
+    for (const t of [...threads.values()].sort(
+      (a, b) => b.updated - a.updated,
+    )) {
+      if (
+        query &&
+        ![t.title, t.draft, t.model, ...t.items.map((m) => m.content)].some(
+          (x) => x?.toLocaleLowerCase("vi").includes(query),
+        )
+      )
+        continue;
+      const current =
+        t.updated >= day
+          ? "Hôm nay"
+          : t.updated >= yesterday
+            ? "Hôm qua"
+            : "Trước đó";
+      if (current !== group) {
+        const label = document.createElement("h3");
+        label.textContent = group = current;
+        node.append(label);
+      }
+      const row = document.createElement("div"),
+        open = document.createElement("button"),
+        more = document.createElement("button");
+      row.className = "row thread" + (t.id === activeId ? " active" : "");
+      const title = document.createElement("span"),
+        info = document.createElement("small");
+      title.textContent = displayName(t);
+      const stamp = new Date(t.updated).toLocaleString(
+        "vi-VN",
+        current === "Trước đó"
+          ? { day: "2-digit", month: "2-digit", year: "numeric" }
+          : { hour: "2-digit", minute: "2-digit" },
+      );
+      info.textContent = [t.draft ? "Bản nháp" : "", t.model, stamp]
+        .filter(Boolean)
+        .join(" · ");
+      open.append(title, info);
+      open.onclick = () => openThread(t.id);
+      more.textContent = "•••";
+      more.setAttribute("aria-label", "Quản lý " + displayName(t));
+      more.onclick = () => {
+        editingId = t.id;
+        $("#threadName").value = displayName(t);
+        actions.showModal();
+      };
+      row.append(open, more);
+      node.append(row);
+    }
+    if (!node.childElementCount) {
+      const empty = document.createElement("p");
+      empty.textContent = query
+        ? "Không tìm thấy cuộc trò chuyện."
+        : "Bạn chưa có cuộc trò chuyện nào.";
+      node.append(empty);
+    }
+    $("#clearThreads").hidden = !threads.size;
+  }
+  $("#menu").onclick = () => {
+    $("#findThread").value = "";
+    renderThreads();
+    drawer.showModal();
+  };
+  $("#closeHistory").onclick = () => drawer.close();
+  $("#findThread").oninput = renderThreads;
+  $("#fresh").onclick = $("#newThread").onclick = newThread;
+  $("#cancelRename").onclick = () => actions.close();
+  $("#renameThread").onclick = () => {
+    const t = threads.get(editingId);
+    if (!t) return;
+    t.title = $("#threadName").value.trim();
+    persist((store) => store.put({ ...t, draft: "" }));
+    actions.close();
+    renderThreads();
+    heading();
+  };
+  $("#threadName").onkeydown = (e) => {
+    if (e.key === "Enter" && !e.isComposing) $("#renameThread").click();
+  };
+  $("#removeThread").onclick = () => {
+    if (!confirm("Xóa cuộc trò chuyện và bản nháp này khỏi trình duyệt?"))
+      return;
+    threads.delete(editingId);
+    persist((store, _, drafts) => {
+      store.delete(editingId);
+      drafts.delete(editingId);
+    });
+    actions.close();
+    if (editingId === activeId) newThread();
+    renderThreads();
+  };
+  $("#clearThreads").onclick = () => {
+    if (
+      !confirm(
+        "Xóa toàn bộ lịch sử và bản nháp Astra trong trình duyệt này? Không thể hoàn tác.",
+      )
+    )
+      return;
+    threads.clear();
+    persist((store, meta, drafts) => {
+      drafts.clear();
+      store.clear();
+      meta.clear();
+    });
+    newThread();
+    renderThreads();
+  };
+  async function start() {
+    let last;
+    document.body.inert = true;
+    try {
+      db = await new Promise((resolve, reject) => {
+        const req = indexedDB.open("astra-mobile-history-v1", 2);
+        req.onupgradeneeded = (event) => {
+          req.result.createObjectStore("drafts", { keyPath: "id" });
+          if (event.oldVersion >= 1) return;
+          req.result.createObjectStore("threads", { keyPath: "id" });
+          req.result.createObjectStore("meta");
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = req.onblocked = reject;
+      });
+      const tx = db.transaction(["threads", "meta", "drafts"]);
+      const all = tx.objectStore("threads").getAll(),
+        drafts = tx.objectStore("drafts").getAll(),
+        active = tx.objectStore("meta").get("active");
+      await new Promise((resolve, reject) => {
+        tx.oncomplete = resolve;
+        tx.onabort = reject;
+      });
+      for (const t of all.result) threads.set(t.id, t);
+      for (const draft of drafts.result) {
+        const t = threads.get(draft.id);
+        if (t) Object.assign(t, draft);
+      }
+      last = active.result;
+    } catch {
+      localWarning();
+    } finally {
+      ready = true;
+      document.body.inert = false;
+    }
+    if (last && threads.has(last)) openThread(last);
+    else if (!threads.size) settings();
+  }
+  start();
 })();
