@@ -12,6 +12,7 @@
     content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https:; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'"
   />
   <link rel="stylesheet" href="style.css" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <body>
     <header>
       <strong><span>&lt;/&gt;</span> Astra</strong
@@ -95,8 +96,9 @@
         <p>
           Dùng khóa riêng của bạn cho <b id="host">api.xingchiapi.com</b>. Astra
           gửi khóa trực tiếp đến nhà cung cấp này và chỉ giữ khóa trong bộ nhớ
-          của tab.
+          của tab. Tải lại trang sẽ xóa khóa.
         </p>
+        <p id="corsNote">Xingchi có thể chặn kết nối từ GitHub Pages (CORS). Bạn có thể đổi Base URL trong Cài đặt nâng cao trước khi nhập khóa.</p>
         <label
           >API key của bạn<input
             id="pass"

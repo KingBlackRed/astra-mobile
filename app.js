@@ -108,6 +108,7 @@
     token = endpoint = model = "";
     $("form").reset();
     $("#host").textContent = "api.xingchiapi.com";
+    $("#corsNote").hidden = false;
     items = [];
     $("#log").replaceChildren();
     $("#welcome").hidden = false;
@@ -156,7 +157,7 @@
           return;
         if (!ok)
           msg.textContent =
-            "Không tải được danh sách model. Đang dùng model nhập tay.";
+            "Chưa xác minh được khóa. Nếu gửi thất bại, kiểm tra Base URL và quyền CORS của nhà cung cấp.";
       }
       if (target !== endpoint) {
         items = [];
@@ -389,6 +390,7 @@
     } catch {
       $("#host").textContent = "URL không hợp lệ";
     }
+    $("#corsNote").hidden = $("#host").textContent !== "api.xingchiapi.com";
   };
   $("#pass").oninput = clearModels;
   list.onchange = () => {
