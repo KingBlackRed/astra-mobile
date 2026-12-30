@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="vi">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+  /><meta name="theme-color" content="#111116" /><title>
+    Astra • Trợ lý lập trình
+  </title>
+  <meta name="referrer" content="no-referrer" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https:; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'"
+  />
+  <link rel="stylesheet" href="style.css" />
+  <body>
+    <header>
+      <strong><span>&lt;/&gt;</span> Astra</strong
+      ><button id="connect"><i></i><span id="state">Kết nối API</span></button
+      ><button id="fresh" aria-label="Chat mới" title="Chat mới">
+        <svg viewBox="0 0 24 24">
+          <path
+            d="M13 4H5Q3 4 3 6V19Q3 21 5 21H18Q20 21 20 19V12M9 15l1-4 9-9 3 3-9 9z"
+          />
+        </svg>
+      </button>
+    </header>
+    <main>
+      <section id="welcome">
+        <canvas
+          width="180"
+          height="84"
+          aria-label="Mèo cam ngồi lập trình dưới trời sao"
+        ></canvas>
+        <h1>Hôm nay mình code gì?</h1>
+        <p>Gửi ý tưởng, đoạn code hoặc lỗi bạn đang gặp.</p>
+        <div id="ideas">
+          <button>
+            <svg viewBox="0 0 24 24">
+              <path d="M7 6l-6 6 6 6M17 6l6 6-6 6M14 3l-4 18" /></svg
+            >Viết code</button
+          ><button>
+            <svg viewBox="0 0 24 24">
+              <rect x="6" y="6" width="12" height="15" rx="6" />
+              <path
+                d="M9 6L6 2M15 6l3-4M6 10L2 7M6 14H1M6 17l-4 4M18 10l4-3M18 14h5M18 17l4 4M12 21v-8"
+              /></svg
+            >Sửa lỗi</button
+          ><button>
+            <svg viewBox="0 0 24 24">
+              <path
+                d="M12 6Q7 3 2 5v15Q7 18 12 21Q17 18 22 20V5Q17 3 12 6v15"
+              /></svg
+            >Giải thích
+          </button>
+        </div>
+      </section>
+      <section id="log" aria-live="polite"></section>
+    </main>
+    <footer>
+      <div id="notice" role="status"></div>
+      <div class="box">
+        <textarea
+          id="promptBox"
+          rows="2"
+          maxlength="24000"
+          placeholder="Nhắn cho Astra…"
+          aria-label="Tin nhắn"
+        ></textarea>
+        <div class="row">
+          <button
+            id="attach"
+            aria-label="Đính kèm mã nguồn"
+            title="Đính kèm mã nguồn"
+          >
+            <svg viewBox="0 0 24 24">
+              <path
+                d="M20 11L11 20A6 6 0 0 1 3 11L13 2A4 4 0 0 1 19 8L9 18A2 2 0 0 1 6 15L16 5"
+              />
+            </svg></button
+          ><input type="file" hidden id="file" /><select
+            id="models"
+            aria-label="Chọn model"
+            hidden
+          ></select
+          ><small id="model">Trợ lý lập trình</small
+          ><button id="send" aria-label="Gửi">
+            <svg viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7" /></svg>
+          </button>
+        </div>
+      </div>
+    </footer>
+    <dialog>
+      <form autocomplete="off">
+        <h2>Đăng nhập Astra</h2>
+        <p>
+          Dùng khóa riêng của bạn cho <b id="host">api.xingchiapi.com</b>. Astra
+          gửi khóa trực tiếp đến nhà cung cấp này và chỉ giữ khóa trong bộ nhớ
+          của tab.
+        </p>
+        <label
+          >API key của bạn<input
+            id="pass"
+            type="password"
+            autocapitalize="none"
+            spellcheck="false"
+            autocomplete="off"
+            placeholder="Dán API key của bạn"
+        /></label>
+        <details>
+          <summary>Cài đặt nâng cao</summary>
+          <label
+            >Base URL<input
+              id="url"
+              type="url"
+              required
+              value="https://api.xingchiapi.com/v1" /></label
+          ><label
+            >Định dạng API<select id="mode">
+              <option value="responses">Responses</option>
+              <option value="chat/completions">Chat Completions</option>
+            </select></label
+          ><label
+            >Tên model<input
+              id="name"
+              value="gpt-6.1-sol"
+              required
+              autocapitalize="none" /></label
+          ><button type="button" id="load">Tải danh sách model</button>
+        </details>
+
+        <div id="error" role="alert"></div>
+        <div class="row">
+          <button type="button" id="cancel">Xem giao diện</button
+          ><button type="button" id="off" hidden>Thoát</button
+          ><button id="save">Đăng nhập</button>
+        </div>
+      </form>
+    </dialog>
+    <script src="app.js"></script>
+  </body>
+</html>
