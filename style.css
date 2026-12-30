@@ -291,3 +291,73 @@ summary {
 dialog::backdrop {
   backdrop-filter: blur(6px);
 }
+html,
+body {
+  overflow: hidden;
+}
+body {
+  position: fixed;
+  inset: var(--top, 0px) 0 auto;
+  height: var(--screen, 100dvh);
+}
+header,
+footer {
+  flex: none;
+}
+main {
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+dialog {
+  max-height: calc(var(--screen, 100dvh) - 22px);
+  top: var(--top, 0px);
+  bottom: auto;
+  margin: 0 auto;
+  transform: translateY(calc(var(--screen, 100dvh) / 2 - 50%));
+}
+#notice {
+  overflow: auto;
+  max-height: 4.8em;
+}
+#notice:empty {
+  display: none;
+}
+.compact header {
+  padding-block: 3px;
+}
+.compact #welcome {
+  padding: 4px;
+}
+.compact canvas,
+.compact #welcome p {
+  display: none;
+}
+.compact #welcome h1 {
+  font-size: 19px;
+  margin: 0 0 10px;
+}
+.compact #ideas button {
+  padding-block: 5px;
+  gap: 4px;
+}
+.compact .box {
+  padding: 5px 9px;
+  border-radius: 18px;
+}
+.compact textarea {
+  display: block;
+  max-height: calc(var(--screen, 100dvh) * 0.2);
+  padding-block: 5px;
+}
+.compact footer {
+  padding-block: 2px 4px;
+}
+.compact #notice {
+  max-height: 3.7em;
+}
+.compact dialog {
+  padding: 12px 18px;
+}
+.compact dialog p {
+  margin: 3px 0;
+}

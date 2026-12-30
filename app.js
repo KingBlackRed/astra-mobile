@@ -176,7 +176,7 @@
       }
       token = k;
       update();
-      box.focus();
+      if (matchMedia("(pointer:fine)").matches) box.focus();
     } catch {
       err.textContent = "Nhập URL HTTPS không chứa khóa, tên model và API key.";
     }
@@ -242,6 +242,17 @@
     box.style.height = box.scrollHeight + "px";
   }
   box.oninput = resize;
+  const viewport = window.visualViewport;
+  function fitKeyboard() {
+    if (!viewport || viewport.scale !== 1) return;
+    const root = document.documentElement;
+    root.style.setProperty("--screen", Math.floor(viewport.height) + "px");
+    root.style.setProperty("--top", Math.round(viewport.offsetTop) + "px");
+    root.classList.toggle("compact", viewport.height < 525);
+  }
+  viewport?.addEventListener("resize", fitKeyboard);
+  viewport?.addEventListener("scroll", fitKeyboard);
+  fitKeyboard();
   document.querySelectorAll("#ideas button").forEach(
     (b, i) =>
       (b.onclick = () => {
